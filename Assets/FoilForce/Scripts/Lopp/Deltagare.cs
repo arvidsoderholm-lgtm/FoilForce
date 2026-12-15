@@ -32,8 +32,10 @@ namespace FoilForce
         {
             Vector3 fore = Fys.Pos;
             if (Robot != null) Robot.Styr(this, tid, dt);
-            Fys.Steg(dt, Vind.Vid(Fys.Pos, tid));
-            Krockar(tid);
+            int fall = Fys.AntalFall;
+            Fys.Steg(dt, Vind.Vid(Fys.Pos, tid), tid);
+            Krockar(tid); Grund();
+            if (Fys.AntalFall != fall && Robot == null && tid - MeddelandeTid > 0.5f) Sag("PLASK! DU ÄR STRAX UPPE IGEN", tid);
             ToppFart = Mathf.Max(ToppFart, Fys.FartKnop);
             Folj(fore, Fys.Pos, tid);
             Forra = Nu; Nu = Fys.Las();
@@ -77,9 +79,21 @@ namespace FoilForce
             Vector3 n = d.sqrMagnitude > 1e-4f ? d.normalized : Vector3.right;
             Fys.Pos = c + n * r;
             if (Vector3.Dot(Fys.Fart, n) >= 0f) return;
+            if (-Vector3.Dot(Fys.Fart, n) > 4.5f) Fys.Ramla();
             Fys.Broms(0.45f);
             Fys.Fart = Fys.Fart - n * Vector3.Dot(Fys.Fart, n);
             if (Robot == null) Sag(r > 3f ? "KROCK MED STARTBÅTEN" : "BOJEN!", tid);
+        }
+
+        /// <summary>Öarna: masten tar i botten, man ramlar och driver ut på djupare vatten.</summary>
+        void Grund()
+        {
+            // Den som ligger i vattnet driver tills det är djupt nog att åka igen
+            if (Botten.Hojd(Fys.Pos) < (Fys.FallTid > 0f ? Botten.Grund - 1f : Botten.Grund)) return;
+            var p = Fys.Pos; Vector3 ut = new Vector3(Botten.Hojd(p.x - 2f, p.z) - Botten.Hojd(p.x + 2f, p.z), 0f, Botten.Hojd(p.x, p.z - 2f) - Botten.Hojd(p.x, p.z + 2f));
+            ut = ut.sqrMagnitude > 1e-6f ? ut.normalized : -p.normalized;
+            if (Fys.FallTid <= 0f) Fys.Ramla();
+            Fys.Kurs = Mathf.Atan2(ut.x, ut.z) * Mathf.Rad2Deg; Fys.Pos = p + ut * 0.15f; float inat = Vector3.Dot(Fys.Fart, ut); if (inat < 0f) Fys.Fart = Fys.Fart - ut * inat;
         }
 
         /// <summary>Större = längre fram i racet.</summary>

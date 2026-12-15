@@ -18,6 +18,28 @@ Kitefoilrace med "riktig" fysik i lågpolystil. Unity 6000.6.7f1, built-in rende
 - `Kamera/Kameror.cs`, `Kontroller/Tummar.cs`, `Meny/Hud.cs`, `Varld/Bygge.cs` (meshbyggare) och `Varld.cs`.
 - Shaders ligger i `Resources/` så att de följer med i bygget: Lagpoly, Vatten, Himmel, Spar.
 
+## Hav, väder och fåglar (`Scripts/Varld/`)
+- `Hav.cs` + `Resources/Hav.cginc`: vågorna. **Formeln finns på båda ställena och måste vara identisk**, annars svävar bojar och åkare. Höjden beror bara på plats och tid (reprisen). Spegling är en extra kamera, av på mobil från början.
+- `Stamning.cs`: årstid × tid på dygnet × väder. Globala färger sätts med `V()` (räknar om till Linear).
+- `Botten.cs`: botten, öar, träd, stugor. `Botten.Hojd(x,z)` används även av fysiken (grundstötning).
+- `Stank.cs`: stänk, plask, flygskum, regn, snö. Räknas ur tiden och inspelningen, inga partikelsystem.
+- `Faglar.cs`: flockar i fasta steg, sparas i inspelningen. Modellerna i `Resources/Faglar/` är kopior från Speedo Mopeedo.
+- Fall: `KiteFoilFysik.Ramla()` (kiten i vattnet i fart, hård krock, grund, för mycket sidkraft). `FallLangd` 2,6 s.
+- `Fysik/Vagfoljning.cs`: åkaren trycker ner brädan i vågdalen och drar upp den över toppen, smäller ibland i (knuff + litet plask). **Syns bara, påverkar inte farten.** `Dal`, `Topp`, `Lagt` (fler smällar), `Knuff`. Sparas i `Lage` (`pump`, `nos`, `klar`).
+- `KANTIGHET` i `Hav.cginc`: 0 = mjukt vatten, 1 = lågpolytrianglar.
+- Det som ligger på vattnet ritas med shadern `SparVatten`, som lyfter hörnen till vågen.
+- `Foil Force/Kontrollera shaders och modeller` skriver `Fjarr/kontroll.txt`.
+
+## Fjärrstyrning av editorn
+Skriv kommandon (ett per rad) i `Fjarr/kommando.txt`. Svaret kommer i `Fjarr/svar.txt` inom ett par sekunder, även när Unity inte har fokus. Skriptet är `Scripts/Editor/Fjarr.cs`.
+- `lage` Play, kompilering, fel och scen. Fråga alltid detta innan skript ändras.
+- `refresh`, `kompilera` vägrar medan Unity är i Play. `play`, `stopp`. Fråga Arvid innan Play stoppas.
+- Menyvägar, t.ex. `File/Save Project` och `Foil Force/Öppna banan`.
+- Kommandon äldre än 3 minuter hoppas över.
+
+## GitHub
+`https://github.com/arvidsoderholm-lgtm/FoilForce.git`, grenen `main`. `Library`, byggen och `Fjarr/` följer inte med (`.gitignore`).
+
 ## Koordinater
 Vinden kommer från norr (+z) och blåser mot -z. +x är öster. 1 enhet = 1 meter.
 
@@ -40,4 +62,4 @@ Vinden kommer från norr (+z) och blåser mot -z. +x är öster. 1 enhet = 1 met
 - Modellerna är utkast byggda i kod. Kan ersättas med FBX från Blender.
 
 ## Senare
-- Transparent vatten, botten, öar, vågor och vågbrytning. Ljud. Stänk från foilen.
+- Banverktygen från Speedo Mopeedo (Blender) för att forma öar och botten. Vågor som bryter mot stränderna. Ljud.

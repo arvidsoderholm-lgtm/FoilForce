@@ -244,8 +244,10 @@ namespace FoilForce
             var j = P(d.Nu.pos); Vrid(new Rect(j.x - u * 1.5f, j.y - u * 1.5f, u * 3f, u * 3f), pil, d.Nu.kurs, Color.white);
         }
 
+        bool vaderSida;
         void Paus()
         {
+            if (vaderSida) { Vadersida(); return; }
             Yta(new Rect(0f, 0f, W, H), vit, new Color(0.02f, 0.07f, 0.12f, 0.55f));
             Text(new Rect(0f, u * 6f, W, u * 10f), "FOIL FORCE: FULL SEND", 6.5f, Color.white);
             float b = u * 62f, h = u * 9f, x = W * 0.5f - b * 0.5f, y = u * 20f, g = u * 1.8f, halv = (b - g) * 0.5f;
@@ -254,10 +256,33 @@ namespace FoilForce
             y += h + g; if (Knapp(new Rect(x, y, b, h), "KAMERA: " + Kameror.Namn[s.Vinkel])) s.BytKamera();
             y += h + g; if (Knapp(new Rect(x, y, b, h), Tummar.Bytt ? "TUMMAR: KITE VÄNSTER, FOIL HÖGER" : "TUMMAR: FOIL VÄNSTER, KITE HÖGER")) s.BytTummar();
             y += h + g; if (Knapp(new Rect(x, y, halv, h), Hjalplinjer.Pa ? "HJÄLPLINJER: PÅ" : "HJÄLPLINJER: AV", false, 2.2f)) s.BytHjalp(); if (Knapp(new Rect(x + halv + g, y, halv, h), Spel.KiteOmvand ? "KITESTYRNING: OMVÄND" : "KITESTYRNING: NORMAL", false, 2.2f)) s.BytKitestyrning();
-            y += h + g; float tre = (b - 2f * g) / 3f; int i = 0;
-            foreach (var k in new[] { 10f, 14f, 18f }) { if (Knapp(new Rect(x + i * (tre + g), y, tre, h), $"VIND {k:0} KNOP", Mathf.Abs(Vind.Knop - k) < 0.5f, 2.3f)) s.SattVind(k); i++; }
-            Text(new Rect(0f, y + h + u, W, u * 4f), "Att byta vind börjar om racet. Datorn: A/D foil, pilarna kite och bom, C kamera, P repris, R om start", 1.8f, new Color(1f, 1f, 1f, 0.75f));
+            y += h + g; if (Knapp(new Rect(x, y, b, h), "VÄDER, VIND OCH ÅRSTID")) vaderSida = true;
+            Text(new Rect(0f, y + h + u, W, u * 4f), "Datorn: A/D foil, pilarna kite och bom, C kamera, P repris, R om start, U årstid, I tid på dygnet, O väder", 1.8f, new Color(1f, 1f, 1f, 0.75f));
         }
+
+        /// <summary>Väljer man något ser man det direkt bakom knapparna.</summary>
+        void Vadersida()
+        {
+            float b = u * 92f, h = u * 7.5f, x = W * 0.5f - b * 0.5f, y = u * 30f, g = u * 1.4f, kb = (b - 4f * g - u * 18f) / 4f;
+            int Rad(string namn, string[] val, int nu)
+            {
+                int ut = -1; Text(new Rect(x, y, u * 18f, h), namn, 2.3f, Color.white, TextAnchor.MiddleLeft);
+                for (int i = 0; i < val.Length; i++) if (Knapp(new Rect(x + u * 18f + g + i * (kb + g), y, kb, h), val[i], i == nu, 2.1f)) ut = i;
+                y += h + g; return ut;
+            }
+            int a = (int)Stamning.Arstid, d = (int)Stamning.Dygn, v = (int)Stamning.Vader, n;
+            if ((n = Rad("ÅRSTID", Stamning.ArstidNamn, a)) >= 0) s.SattVader(n, d, v);
+            if ((n = Rad("TID", Stamning.DygnNamn, d)) >= 0) s.SattVader(a, n, v);
+            if ((n = Rad("VÄDER", Stamning.VaderNamn, v)) >= 0) s.SattVader(a, d, n);
+            int vi = -1; for (int i = 0; i < Vindar.Length; i++) if (Mathf.Abs(Vind.Knop - Vindar[i]) < 0.5f) vi = i;
+            if ((n = Rad("VIND", VindNamn, vi)) >= 0 && n != vi) { vaderSida = false; s.SattVind(Vindar[n]); return; }
+            y += g; float tre = (b - 2f * g) / 3f;
+            if (Knapp(new Rect(x, y, tre, h), "SLUMPA", false, 2.3f)) s.SlumpaVader();
+            if (Knapp(new Rect(x + tre + g, y, tre, h), Hav.Spegling ? "SPEGLING: PÅ" : "SPEGLING: AV", false, 2.3f)) s.BytSpegling();
+            if (Knapp(new Rect(x + 2f * (tre + g), y, tre, h), "KLAR", true, 2.6f)) vaderSida = false;
+            Text(new Rect(0f, y + h + u * 0.6f, W, u * 4f), "Byter du vind börjar racet om", 1.8f, new Color(1f, 1f, 1f, 0.85f));
+        }
+        static readonly float[] Vindar = { 10f, 14f, 18f, 24f }; static readonly string[] VindNamn = { "10 KNOP", "14 KNOP", "18 KNOP", "24 KNOP" };
 
         void ReprisVy()
         {

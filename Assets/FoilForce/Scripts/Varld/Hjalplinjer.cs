@@ -22,40 +22,22 @@ namespace FoilForce
         readonly LineRenderer bage, bageGron, kiteRing;
         readonly Dynamisk vag, partiklar;
 
-        /// <summary>En mesh som byggs om varje bildruta.</summary>
-        class Dynamisk
-        {
-            public readonly Mesh mesh = new Mesh(); public readonly GameObject go;
-            readonly List<Vector3> p = new List<Vector3>(); readonly List<Color> f = new List<Color>(); readonly List<int> t = new List<int>();
-            public Dynamisk(string namn, Transform foralder)
-            {
-                mesh.name = namn; mesh.MarkDynamic(); go = Bygge.Objekt(mesh, foralder); var r = go.GetComponent<MeshRenderer>();
-                r.sharedMaterial = Bygge.Material("Spar"); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            public void Borja() { p.Clear(); f.Clear(); t.Clear(); }
-            public void Tri(Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc)
-            { int n = p.Count; p.Add(a); p.Add(b); p.Add(c); f.Add(ca); f.Add(cb); f.Add(cc); t.Add(n); t.Add(n + 1); t.Add(n + 2); }
-            public void Klar()
-            {
-                mesh.Clear(); mesh.SetVertices(p); mesh.SetColors(f); mesh.SetTriangles(t, 0);
-                mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 8000f);
-            }
-        }
-
         public Hjalplinjer(Transform foralder)
         {
-            partiklar = new Dynamisk("Vindpartiklar", foralder);
+            partiklar = new Dynamisk("Vindpartiklar", foralder, "Spar");
             rot = new GameObject("Hjälplinjer"); rot.transform.SetParent(foralder, false); var r = rot.transform;
             ring = Ring(r);
             pilKurs = Pil("Kurs", new Color(1f, 1f, 1f, 0.9f), r, 0.8f, 1.5f); pilKursOk = Pil("Kurs rätt", Gron, r, 0.95f, 1.8f); pilMal = Pil("Bästa kurs", Gul, r, 0.75f, -1.2f);
-            vag = new Dynamisk("Vägen", r);
+            vag = new Dynamisk("Vägen", r, "SparVatten");
             bage = Linje("Vindfönster", r, 33, new Color(1f, 1f, 1f, 0.3f)); bageGron = Linje("Bästa kiteläge", r, 11, Gron); kiteRing = Linje("Kitemål", r, 25, Gul);
+            foreach (var t in rot.GetComponentsInChildren<Transform>(true)) Hav.BaraForOgat(t.gameObject);
+            Hav.BaraForOgat(partiklar.go);
         }
 
         static Transform Platt(string namn, Transform foralder, Bygge b)
         {
             var g = b.Objekt(namn, foralder); var m = g.GetComponent<MeshRenderer>();
-            m.sharedMaterial = Bygge.Material("Spar"); m.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g.transform;
+            m.sharedMaterial = Bygge.Material("SparVatten"); m.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; g.GetComponent<MeshFilter>().sharedMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 40f); return g.transform;
         }
 
         static Vector3 P(float grader, float radie) => KiteFoilFysik.Rikt(grader) * radie;
@@ -181,9 +163,9 @@ namespace FoilForce
                 Vector3 d = vind / Mathf.Max(0.1f, vind.magnitude), tillK = kamera - p; float av = tillK.magnitude;
                 float kant = Mathf.Clamp01((Ruta * 0.5f - Mathf.Max(Mathf.Abs(x - runt.x), Mathf.Abs(z - runt.z))) / 14f);
                 float alfa = (0.22f + 0.45f * by) * kant * Mathf.Clamp01((av - 2.5f) / 4f);
-                if (alfa < 0.01f) continue;
+                if (alfa < 0.01f || p.y < Hav.Hojd(p, tid)) continue;
                 Vector3 s = Vector3.Cross(d, tillK).normalized * Mathf.Clamp(av * 0.0016f, 0.012f, 0.07f);
-                float l = 1.1f + 1.7f * Slump(i, 6f) + by; var hel = new Color(1f, 1f, 1f, alfa); var tom = new Color(1f, 1f, 1f, 0f);
+                float l = 1.1f + 1.7f * Slump(i, 6f) + by; Color sk = Stamning.Skum; var hel = new Color(sk.r, sk.g, sk.b, alfa); var tom = new Color(sk.r, sk.g, sk.b, 0f);
                 // Droppform: ljus framtill, svansen tonar ut i lovart
                 partiklar.Tri(p + s, p - s, p - d * l, hel, hel, tom); partiklar.Tri(p + s, p - s, p + d * 0.12f, hel, hel, hel);
             }

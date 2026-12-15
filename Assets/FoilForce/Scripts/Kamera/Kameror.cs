@@ -13,6 +13,8 @@ namespace FoilForce
         public static readonly string[] Namn = { "BAKOM", "FÖRSTA PERSON", "ÖVERSIKT", "SIDAN", "FRAMIFRÅN", "KITEN", "BOJEN", "FRI" };
         public const int AntalKor = 3, Fri = 7;
 
+        /// <summary>Tiden i bilden, för vågorna.</summary>
+        public float Tid;
         public Vector3 Pos; public Quaternion Rot = Quaternion.identity; public float Fov = 60f;
         public float FriYaw, FriPitch = 14f, FriAvst = 11f, Zoom = 1f;
         float az, azV, pitch, pitchV, fovV, yaw, yawV; bool init; int forra = -1;
@@ -75,7 +77,8 @@ namespace FoilForce
                     break;
                 }
             }
-            Pos.y = Mathf.Max(Pos.y, 0.35f);
+            // Aldrig under vågorna
+            Pos.y = Mathf.Max(Pos.y, Hav.Hojd(Pos, Tid) + 0.4f);
             Undvik(vinkel == 1);
             init = true;
         }

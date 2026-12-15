@@ -2,12 +2,13 @@ using UnityEngine;
 
 namespace FoilForce
 {
-    /// <summary>Vatten, himmel, ljus, bojar, startbåt och följebåtar.</summary>
+    /// <summary>Himmel, ljus, botten, bojar, startbåt och följebåtar. Vattnet ligger i Hav, vädret i Stamning.</summary>
     public class Varld
     {
         public readonly Transform Rot;
         public readonly Transform[] Foljebatar = new Transform[2];
-        readonly Transform vatten, himmel;
+        readonly Transform himmel; readonly Light sol; GameObject botten; Arstid bottenArstid;
+        public readonly Hav Hav; public readonly Stank Stank;
         readonly Transform[] bojar;
         readonly Transform startbat;
         readonly Transform[] flaggor;
@@ -18,21 +19,13 @@ namespace FoilForce
         {
             Rot = new GameObject("Värld").transform; Rot.SetParent(foralder, false);
 
-            var sol = new GameObject("Sol").AddComponent<Light>();
-            sol.transform.SetParent(Rot, false); sol.type = LightType.Directional; sol.transform.rotation = Quaternion.Euler(42f, 215f, 0f);
-            sol.intensity = 1.15f; sol.color = Bygge.Farg(0xFFF3DC); sol.shadows = LightShadows.Soft;
+            sol = new GameObject("Sol").AddComponent<Light>();
+            sol.transform.SetParent(Rot, false); sol.type = LightType.Directional; sol.shadows = LightShadows.Soft;
             RenderSettings.sun = sol; RenderSettings.skybox = null;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = Bygge.Farg(0x8FB0C4);
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Horisont;
-            RenderSettings.fogStartDistance = 350f; RenderSettings.fogEndDistance = 2300f;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
 
-            // Vattnet: en enda stor yta som följer med kameran. Mönstret ligger fast i världen (shadern räknar på plats).
-            var b = new Bygge(); const float S = 2600f;
-            b.Fyr(new Vector3(-S, 0f, -S), new Vector3(S, 0f, -S), new Vector3(S, 0f, S), new Vector3(-S, 0f, S), Color.white, Vector3.down);
-            var v = b.Objekt("Vatten", Rot); v.GetComponent<MeshRenderer>().sharedMaterial = Bygge.Material("Vatten"); vatten = v.transform;
-            v.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            himmel = Himmel(); Kust();
+            himmel = Himmel(); Hav = new Hav(Rot); Stank = new Stank(Rot); Kust();
 
             Color gul = Bygge.Farg(0xFFD21A), orange = Bygge.Farg(0xFF6A1F);
             bojar = new[] { Boj("Märke 1 och 3", Bana.M1, gul, 1.25f), Boj("2S", Bana.S2, gul, 1f), Boj("2B", Bana.B2, gul, 1f), Boj("Märke 5", Bana.M5, orange, 1f), Boj("Målboj", Bana.Malboj, orange, 1f) };
@@ -41,24 +34,25 @@ namespace FoilForce
             for (int i = 0; i < Foljebatar.Length; i++) Foljebatar[i] = Rib(i == 0 ? Bygge.Farg(0xE9552B) : Bygge.Farg(0xF2C230));
         }
 
+        /// <summary>Ljuset och vädret. Botten och öarna byggs om när årstiden ändras.</summary>
+        public void SattStamning(Camera kam)
+        {
+            Stamning.Satt(sol, kam);
+            if (botten != null && bottenArstid == Stamning.Arstid) return;
+            if (botten != null) { foreach (var m in botten.GetComponentsInChildren<MeshFilter>()) Object.Destroy(m.sharedMesh); Object.Destroy(botten); }
+            botten = Botten.Bygg(Rot, Stamning.Arstid); bottenArstid = Stamning.Arstid;
+        }
+
+        /// <summary>En kupol. Färgen räknas i shadern.</summary>
         Transform Himmel()
         {
-            var b = new Bygge();
-            Color topp = Bygge.Farg(0x3E8FCB);
-            float[] hojd = { -3f, 2f, 8f, 18f, 35f, 60f, 89f };
+            var b = new Bygge(); float[] hojd = { -12f, 0f, 15f, 35f, 60f, 89.9f };
             for (int i = 0; i + 1 < hojd.Length; i++)
                 for (int j = 0; j < 24; j++)
                 {
                     Vector3 P(float h, int k) { float a = k * Mathf.PI / 12f, e = h * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Sin(a) * Mathf.Cos(e)) * 900f; }
-                    Color c = Color.Lerp(Horisont, topp, Mathf.Pow(Mathf.Clamp01((hojd[i] + hojd[i + 1]) * 0.5f / 60f), 0.6f));
-                    b.Fyr(P(hojd[i], j), P(hojd[i], j + 1), P(hojd[i + 1], j + 1), P(hojd[i + 1], j), c, Vector3.zero);
+                    b.Fyr(P(hojd[i], j), P(hojd[i], j + 1), P(hojd[i + 1], j + 1), P(hojd[i + 1], j), Color.white, Vector3.zero);
                 }
-            // Några moln
-            for (int i = 0; i < 9; i++)
-            {
-                float a = i * 0.71f + 0.3f, r = 820f; Vector3 c = new Vector3(Mathf.Cos(a) * r, 95f + 37f * (i % 4), Mathf.Sin(a) * r);
-                for (int k = 0; k < 3; k++) b.Svarv(c + new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)) * ((k - 1) * 38f), new[] { new Vector2(34f, 0f), new Vector2(30f, 9f + k % 2 * 5f), new Vector2(9f, 18f + k % 2 * 7f) }, 7, Bygge.Farg(0xF4F9FB), Color.white);
-            }
             var g = b.Objekt("Himmel", Rot); var mr = g.GetComponent<MeshRenderer>();
             mr.sharedMaterial = Bygge.Material("Himmel"); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return g.transform;
@@ -80,7 +74,7 @@ namespace FoilForce
         Transform Boj(string namn, Vector3 p, Color c, float skala)
         {
             var b = new Bygge();
-            b.Svarv(Vector3.zero, new[] { new Vector2(0.95f, -0.5f), new Vector2(1.2f, 0f), new Vector2(1.15f, 1.5f), new Vector2(1.1f, 2.1f), new Vector2(1.02f, 3.2f), new Vector2(0.75f, 3.5f) }, 10, c, c, Bygge.Farg(0xF7F7F2), c, c);
+            b.Svarv(Vector3.zero, new[] { new Vector2(0.8f, -1.1f), new Vector2(1.2f, -0.2f), new Vector2(1.15f, 1.5f), new Vector2(1.1f, 2.1f), new Vector2(1.02f, 3.2f), new Vector2(0.75f, 3.5f) }, 10, c, c, Bygge.Farg(0xF7F7F2), c, c);
             var t = b.Objekt(namn, Rot).transform; t.position = p; t.localScale = Vector3.one * skala;
             return t;
         }
@@ -144,20 +138,27 @@ namespace FoilForce
             return t;
         }
 
+        /// <summary>Lägger något på vågorna: höjden och lutningen tas över föremålets storlek, så att stora saker gungar lugnare.</summary>
+        static void Flyt(Transform t, Vector3 p, float kurs, float stl, float tid, float nos, float lyft)
+        {
+            float y = (Hav.Hojd(p.x - stl, p.z, tid) + Hav.Hojd(p.x + stl, p.z, tid) + Hav.Hojd(p.x, p.z - stl, tid) + Hav.Hojd(p.x, p.z + stl, tid)) * 0.25f;
+            Vector3 n = Hav.Normal(p, tid, stl); t.position = new Vector3(p.x, y + lyft, p.z);
+            t.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.Cross(n, KiteFoilFysik.Rikt(kurs)), n), n) * Quaternion.Euler(nos, 0f, 0f);
+        }
+
         public void Uppdatera(Vector3 kamera, Lage[] foljebatar, float tid)
         {
-            vatten.position = new Vector3(kamera.x, 0f, kamera.z);
+            Hav.Uppdatera(kamera, tid);
             himmel.position = new Vector3(kamera.x, 0f, kamera.z);
             for (int i = 0; i < Foljebatar.Length; i++)
             {
                 float v = foljebatar[i].fartV.magnitude;
-                Foljebatar[i].position = foljebatar[i].pos + Vector3.up * (0.05f + 0.02f * v);
-                Foljebatar[i].rotation = Quaternion.Euler(-Mathf.Min(7f, v * 0.7f), foljebatar[i].kurs, 0f);
+                Flyt(Foljebatar[i], foljebatar[i].pos, foljebatar[i].kurs, 1.6f, tid, -Mathf.Min(7f, v * 0.7f), 0.05f + 0.02f * v);
             }
-            for (int i = 0; i < bojar.Length; i++) bojar[i].rotation = Quaternion.Euler(Mathf.Sin(tid * 1.3f + i) * 2.5f - 2f, 0f, Mathf.Sin(tid * 1.1f + i * 2f) * 2.5f);
+            for (int i = 0; i < bojar.Length; i++) Flyt(bojar[i], Bana.Bojar[i], 0f, 1.1f, tid, Mathf.Sin(tid * 1.3f + i) * 2f - 2f, 0f);
+            Flyt(startbat, Bana.Startbat, -90f, 3f, tid, 0f, 0f);
             Vector3 w = Vind.Vid(startbat.position, tid);
             for (int i = 0; i < flaggor.Length; i++) flaggor[i].rotation = Quaternion.LookRotation(w.normalized) * Quaternion.Euler(0f, Mathf.Sin(tid * 7f + i) * 9f, 0f);
-            Bygge.Material("Vatten").SetFloat("_Tid", tid);
         }
     }
 }

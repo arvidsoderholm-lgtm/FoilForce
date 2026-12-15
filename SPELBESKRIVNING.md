@@ -35,7 +35,9 @@ Arvids beskrivning 15 dec 2026.
 ## Repris
 - Pausrepris från början, som i Speedo Mopeedo: gå tillbaka och ta bilder på snygga vyer.
 
-## Tillagt efter första provkörningen
-- Drar man åt höger ska kiten svänga höger.
-- Visa vindriktningen (partiklar), bästa kiteplacering och bästa kryssvinkel så att man förstår vart man ska åka.
-- Bommen är röd i ena änden och blå i den andra. Kitens joystick ser ut som samma bom.
+## Önskemål om havet och miljön (15 dec, kväll)
+- Livligt vatten: vågor, genomskinlighet, reflektioner, stänk efter foilen, plask när man ramlar.
+- När det blåser mycket: skum på vågorna och skum som flyger i vindens riktning.
+- Fåglarna från Speedo Mopeedo: sitter på vattnet och flyger upp när man närmar sig.
+- Väder, stämningar, årstider och tider på dygnet: dimma, sol, molnigt med mera.
+- Banverktygen från Speedo Mopeedo ska kunna återanvändas (inte gjort än).

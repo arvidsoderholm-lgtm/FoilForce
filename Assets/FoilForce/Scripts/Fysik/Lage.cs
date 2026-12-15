@@ -19,6 +19,10 @@ namespace FoilForce
         public float styr;        // bommens lutning: -1 vänster sida dragen … 1 höger
         public bool stall;        // kiten backstallar
         public float drag;        // dragkraft i linorna (N)
+        public float fall;        // 0 = på brädan, 1 = ligger i vattnet
+        public float pump;        // brädans höjd jämfört med åkarens lugna höjd (m), se Vagfoljning
+        public float nos;         // brädans nos, grader, + = upp
+        public float klar;        // brädans lägsta punkt över vågen (m)
 
         public static Lage Blanda(Lage a, Lage b, float k)
         {
@@ -35,6 +39,10 @@ namespace FoilForce
             l.bom = Mathf.Lerp(a.bom, b.bom, k);
             l.styr = Mathf.Lerp(a.styr, b.styr, k);
             l.drag = Mathf.Lerp(a.drag, b.drag, k);
+            l.fall = Mathf.Lerp(a.fall, b.fall, k);
+            l.pump = Mathf.Lerp(a.pump, b.pump, k);
+            l.nos = Mathf.Lerp(a.nos, b.nos, k);
+            l.klar = Mathf.Lerp(a.klar, b.klar, k);
             return l;
         }
     }

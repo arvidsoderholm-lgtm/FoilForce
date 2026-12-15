@@ -12,10 +12,14 @@ namespace FoilForce
         int nyast = -1, antal;
         public struct Markor { public string namn; public float tid; }
         public readonly List<Markor> Markorer = new List<Markor>();
+        /// <summary>Något slog i vattnet. Plasket ritas ur listan, så det syns även i reprisen.</summary>
+        public struct Handelse { public float tid, styrka; public Vector3 pos, fart; }
+        public readonly List<Handelse> Handelser = new List<Handelse>();
+        public void Plask(Vector3 pos, float styrka, Vector3 fart, float t) { Handelser.Add(new Handelse { tid = t, pos = pos, styrka = styrka, fart = fart }); }
 
         public Inspelning(int aktorer) { data = new Lage[aktorer][]; for (int i = 0; i < aktorer; i++) data[i] = new Lage[Kap]; }
 
-        public void Rensa() { nyast = -1; antal = 0; Markorer.Clear(); }
+        public void Rensa() { nyast = -1; antal = 0; Markorer.Clear(); Handelser.Clear(); }
         public float TMax => antal > 0 ? tid[nyast % Kap] : 0f;
         public float TMin => antal > 0 ? tid[(nyast - antal + 1) % Kap] : 0f;
         public float Langd => TMax - TMin;
@@ -25,6 +29,7 @@ namespace FoilForce
             nyast++; if (antal < Kap) antal++;
             int s = nyast % Kap; tid[s] = t;
             for (int i = 0; i < data.Length; i++) data[i][s] = las(i);
+            while (Handelser.Count > 0 && Handelser[0].tid < TMin - 5f) Handelser.RemoveAt(0);
             while (Markorer.Count > 0 && Markorer[0].tid < TMin) Markorer.RemoveAt(0);
         }
 

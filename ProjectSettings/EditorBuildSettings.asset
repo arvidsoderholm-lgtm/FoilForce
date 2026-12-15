@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/FoilForce/Scenes/Kappsegling.unity
+    guid: 6242fb51ade3bcd488e65ba78542b49c
   m_configObjects: {}

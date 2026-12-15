@@ -11,6 +11,7 @@ namespace FoilForce
     public class Vagvisning
     {
         public const float Kryss = 47f, KryssMin = 41f, KryssMax = 54f, Lans = 131f, LansMin = 123f, LansMax = 140f;
+        const float Farled = 185f;
         public const float KiteBast = 66f, KiteSlack = 11f;
 
         public float FranVind { get; private set; }          // därifrån vinden kommer, grader
@@ -25,6 +26,7 @@ namespace FoilForce
         /// <summary>Vägen framåt: spelaren, vändpunkten och rundningen.</summary>
         public readonly List<Vector3> Vag = new List<Vector3>();
 
+        bool trog, fartForst;
         int moment = -1, punkt, sida = 1; Vector3[] val;
 
         public void Nollstall() { moment = -1; sida = 1; Slag = false; }
@@ -44,6 +46,11 @@ namespace FoilForce
             Vag.Add(mal);
             if (d.Moment > 0) for (int i = punkt + 1; i < val.Length; i++) Vag.Add(val[i]);
 
+            // För lite fart för att kryssa eller länsa: få upp den i halvvind först
+            trog = f.FartMs < (trog ? 6.5f : 4f);
+            float kt = Mathf.DeltaAngle(FranVind, Kurs);
+            if (trog && (Mathf.Abs(kt) < 72f || Mathf.Abs(kt) > 108f || Mathf.Sign(kt) != sida)) { Kurs = FranVind + sida * (Mathf.Abs(kt) < 90f ? 74f : 104f); fartForst = true; } else fartForst = false;
+
             Slag = Mathf.Sign(Mathf.DeltaAngle(FranVind, Kurs)) != sida;
             float fel = Mathf.DeltaAngle(f.Kurs, Kurs);
             KursOk = Mathf.Abs(fel) < 8f;
@@ -58,11 +65,12 @@ namespace FoilForce
         {
             var f = d.Fys; RadBra = false;
             string hall = fel > 0f ? "HÖGER" : "VÄNSTER", khall = kfel > 0f ? "HÖGER" : "VÄNSTER";
-            if (f.KiteIVattnet) Rad = "";
+            if (f.KiteIVattnet || f.FallTid > 0f) Rad = "";
             else if (f.Stall) Rad = "SLÄPP BOMMEN";
             else if (Slag) Rad = (twa < 90f ? "SLÅ NU" : "GIPPA NU") + $": KITEN ÅT {khall}, SVÄNG {hall}";
             else if (!KiteOk) Rad = $"KITEN ÅT {khall}";
             else if (twa < 36f && fel * sida > 0f) Rad = $"FÖR NÄRA VINDEN – FALL AV ÅT {hall}";
+            else if (fartForst) Rad = KursOk ? "FÅ UPP FARTEN FÖRST" : $"FÅ UPP FARTEN: SVÄNG {hall}";
             else if (!KursOk) Rad = $"SVÄNG {hall}";
             else if (Vanta) Rad = "BRA – VÄNTA IN STARTEN";
             else { Rad = f.Flyt > 0.7f ? "FULL SEND!" : "BRA – HÅLL KURSEN, FARTEN BYGGS UPP"; RadBra = true; }
@@ -108,6 +116,9 @@ namespace FoilForce
             float a = (d.x * v.z - d.z * v.x) / det, c = (u.x * d.z - u.z * d.x) / det;      // d = a·u + c·v
             // Kort andra ben: sikta nästan rakt. Kort första ben: dags att vända.
             if (c < 12f) return FranVind + (g == Kryss ? Mathf.Max(ab, Kryss - 4f) : Mathf.Min(ab, Lans + 5f)) * sida;
+            // Stanna i farvattnet: vänd innan man är vid öarna
+            float x = f.Pos.x + u.x * a;
+            if (Mathf.Abs(x) > Farled && x * u.x > 0f) a = Mathf.Max(0f, (Farled * Mathf.Sign(x) - f.Pos.x) / u.x);
             if (a < 6f + f.FartMs * 0.8f) return FranVind - g * sida;
             Vag.Add(f.Pos + u * a);
             return FranVind + g * sida;

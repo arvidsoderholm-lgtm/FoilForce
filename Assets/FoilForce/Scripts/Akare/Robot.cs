@@ -26,6 +26,7 @@ namespace FoilForce
             var f = d.Fys;
             float vill;
             // Har en motståndare fastnat får den en knuff i gång
+            if (f.FallTid > 0f) { stilla = 0f; f.Styr = f.KiteSida = f.Bom = 0f; return; }
             stilla = f.FartMs < 2.5f ? stilla + dt : Mathf.Max(0f, stilla - dt * 0.5f);
             if (stilla > 6f) { stilla = 0f; f.Placera(f.Pos, 90f * sida, 6f, Vind.Vid(f.Pos, tid)); }
             if (d.IMal) vill = 100f;                                  // seglar iväg efter mål

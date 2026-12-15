@@ -56,6 +56,28 @@ namespace FoilForce
         public float Framdrift { get; private set; }
         float ivattnet;
 
+        // ---- havet och fallen
+        /// <summary>Höjden åkaren följer när vågorna passerar (foilen jämnar ut dem).</summary>
+        public float Vagyta { get; private set; }
+        /// <summary>Brädans höjd över vågen just nu.</summary>
+        public float Klar { get; private set; } = 1f;
+        public const float FallLangd = 2.6f;
+        /// <summary>Sekunder kvar i vattnet efter ett fall, 0 = på brädan.</summary>
+        public float FallTid { get; private set; }
+        /// <summary>Räknas upp vid varje fall, så att spelet kan visa ett plask.</summary>
+        public int AntalFall { get; private set; }
+        public Vector3 FallFart { get; private set; }
+        float slir, tid;
+        /// <summary>Hur brädan rör sig över vågorna. Syns bara, påverkar inte farten.</summary>
+        public readonly Vagfoljning Folj = new Vagfoljning();
+
+        /// <summary>Av brädan och i vattnet. Efter ett par sekunder är man uppe igen med kiten i luften.</summary>
+        public void Ramla()
+        {
+            if (FallTid > 0f) return;
+            FallTid = FallLangd; AntalFall++; FallFart = Fart; Flyt = 0f; slir = 0f;
+        }
+
         public float FartMs => new Vector2(Fart.x, Fart.z).magnitude;
         public float FartKnop => FartMs * Vind.MsTillKnop;
         public static Vector3 Rikt(float grader) { float r = grader * Mathf.Deg2Rad; return new Vector3(Mathf.Sin(r), 0f, Mathf.Cos(r)); }
@@ -68,7 +90,7 @@ namespace FoilForce
         public void Placera(Vector3 pos, float kurs, float fart, Vector3 vind)
         {
             Pos = pos; Kurs = kurs; Fart = Rikt(kurs) * fart; GirFart = 0f; Hojd = fart > 5f ? 0.6f : 0f; Krang = 0f; Flyt = 0f;
-            SkenbarVind = vind - Fart;
+            SkenbarVind = vind - Fart; Folj.Nollstall();
             NyKite();
         }
 
@@ -80,26 +102,43 @@ namespace FoilForce
             Klocka = 30f * sida;
             KiteRikt = (Vector3.up * 0.85f + h * (0.45f * sida) + w * 0.3f).normalized;
             KiteNos = Vector3.Cross(KiteRikt, Vector3.Cross(h * sida, KiteRikt)).normalized;
-            KiteFart = Fart; BomNu = 0f; Stall = false; KiteIVattnet = false; ivattnet = 0f;
+            FallTid = 0f; slir = 0f; KiteFart = Fart; BomNu = 0f; Stall = false; KiteIVattnet = false; ivattnet = 0f;
         }
 
-        public void Steg(float dt, Vector3 vind)
+        /// <param name="t">racets klocka: vågorna beror på tiden</param>
+        public void Steg(float dt, Vector3 vind, float t = 0f)
         {
+            tid = t; float yta = Hav.Hojd(Pos, t);
+            // I vattnet följer brädan vågen, på foilen skär den genom krusningen och följer bara dyningen
+            Vagyta = Mathf.Lerp(Vagyta, yta, 1f - Mathf.Exp(-(Hojd < 0.2f || FallTid > 0f ? 14f : 3.2f) * dt));
+            Klar = Vagyta + Hojd - yta;
             int n = Mathf.Max(1, Mathf.CeilToInt(dt / 0.0025f));
             float h = dt / n;
             for (int i = 0; i < n; i++) Delsteg(h, vind);
+            Folj.Steg(dt, Pos, Fart, Kurs, Krang, Hojd, Vagyta, FallTid > 0f, t);
         }
 
         void Delsteg(float dt, Vector3 vind)
         {
             SkenbarVind = vind - Fart;
             BomNu = Mathf.MoveTowards(BomNu, Mathf.Clamp(Bom, -1f, 1f), dt * 4f);
+            if (FallTid > 0f) { Simma(dt); return; }
             StyrNu = Mathf.Lerp(StyrNu, Mathf.Clamp(KiteSida, -1f, 1f), 1f - Mathf.Exp(-12f * dt));
             Vector3 drag = Kiten(dt, vind);
             // Drar kiten bakåt (mitt i ett slag) ger åkaren efter i armar och höft i stället för att bromsas tvärt
             float bak = Vector3.Dot(drag, Rikt(Kurs));
             if (bak < 0f) drag -= Rikt(Kurs) * (bak * Forlatande);
             Foilen(dt, drag);
+        }
+
+        void Simma(float dt)
+        {
+            FallTid -= dt; Fart *= Mathf.Exp(-2.4f * dt); Pos += Fart * dt; Pos.y = 0f;
+            Hojd = Mathf.MoveTowards(Hojd, 0f, dt * 3f); Krang = Mathf.Lerp(Krang, 0f, 4f * dt); GirFart = 0f; BomNu = Mathf.MoveTowards(BomNu, -1f, dt * 5f); StyrNu = 0f; Drag = 0f; Framdrift = 0f; Stall = false;
+            // Kiten flyger upp till klockan tolv och väntar där
+            KiteRikt = Vector3.Lerp(KiteRikt, (Vector3.up + new Vector3(SkenbarVind.x, 0f, SkenbarVind.z).normalized * 0.35f).normalized, 1.6f * dt).normalized; KiteFart = Fart;
+            KiteNos = (KiteNos - KiteRikt * Vector3.Dot(KiteNos, KiteRikt)).normalized; KiteIVattnet = false;
+            if (FallTid <= 0f) NyKite();
         }
 
         // ---------------------------------------------------------------- kiten
@@ -119,7 +158,10 @@ namespace FoilForce
             Vector3 w = new Vector3(SkenbarVind.x, 0f, SkenbarVind.z).normalized, hoger = FonsterHoger;
 
             // Styrningen: tummen flyttar målpunkten på fönsterkanten, kiten vrider nosen dit
-            Klocka = Mathf.Clamp(Klocka + KiteSida * KlockaFart * dt, -KlockaMax, KlockaMax);
+            // Är det för lite tryck i kiten hålls den högre, annars trillar den i när den skenbara vinden dör
+            float lagst = Mathf.Lerp(46f, KlockaMax, Mathf.InverseLerp(4.2f, 8.5f, SkenbarVind.magnitude));
+            float ny = Mathf.Clamp(Klocka + KiteSida * KlockaFart * dt, -KlockaMax, KlockaMax);
+            Klocka = Mathf.MoveTowards(ny, Mathf.Clamp(ny, -lagst, lagst), dt * 130f);
             float k = Klocka * Mathf.Deg2Rad;
             Vector3 mal = Vector3.up * Mathf.Cos(k) + hoger * Mathf.Sin(k) - w * 0.15f;
             Vector3 nosMal = (mal - r * Vector3.Dot(mal, r));
@@ -186,7 +228,7 @@ namespace FoilForce
             KiteFart = Fart + rel;
             Drag = Mathf.Max(0f, ut + KiteMassa * rel.sqrMagnitude / Linor);
 
-            if (KiteRikt.y * Linor + Harness < 0.8f) { KiteIVattnet = true; ivattnet = 0f; }
+            if (KiteRikt.y * Linor + Harness < 0.8f) { if (FartMs > 5f) Ramla(); else { KiteIVattnet = true; ivattnet = 0f; } }
             return nyR * Drag;
         }
 
@@ -203,7 +245,8 @@ namespace FoilForce
             // Upp på foilen när farten räcker, ner i vattnet när den inte gör det
             float malH = Mathf.Clamp01((v - 3.4f) / 2f) * 0.75f;
             Hojd = Mathf.MoveTowards(Hojd, malH, dt * (malH > Hojd ? 0.55f : 0.9f));
-            float iVatten = Mathf.Clamp01(1f - Hojd / 0.3f);
+            // Slår brädan i en vågtopp bromsar den, även när man är på foilen
+            float iVatten = Mathf.Max(Mathf.Clamp01(1f - Hojd / 0.3f), 0.6f * Mathf.Clamp01(1f - Klar / 0.12f));
 
             // Framåt
             Vector3 luft = SkenbarVind * (0.5f * Rho * 0.3f * SkenbarVind.magnitude);
@@ -224,6 +267,9 @@ namespace FoilForce
             float fSida = Vector3.Dot(drag, hog) + Vector3.Dot(luft, hog) + fs;
 
             Fart += (fram * ff + hog * fSida) * (dt / Massa);
+            // Kiten drar i sidled mer än foilen orkar hålla emot: den släpper och man ramlar
+            slir = Mathf.Abs(vs) > 3f && v > 5f ? slir + dt : 0f;
+            if (slir > 0.18f) Ramla();
             Fart.y = 0f;
             Pos += Fart * dt; Pos.y = 0f;
 
@@ -246,12 +292,19 @@ namespace FoilForce
         /// <summary>Får en smäll (boj eller båt).</summary>
         public void Broms(float faktor) { Fart *= faktor; Flyt = 0f; }
 
-        public Lage Las() => new Lage
+        public Lage Las()
         {
-            pos = Pos, fartV = Fart, kurs = Kurs, krang = Krang, hojd = Hojd,
-            kite = KiteIVattnet ? Pos + Vector3.ProjectOnPlane(KiteRikt, Vector3.up).normalized * Linor + Vector3.up * 0.3f
-                                : Pos + Vector3.up * (Hojd + 0.8f) + KiteRikt * Linor,
-            kiteNos = KiteNos, bom = BomNu, styr = StyrNu, stall = Stall, drag = Drag,
-        };
+            Vector3 p = new Vector3(Pos.x, Vagyta, Pos.z);
+            // Kroppen faller i på en kvarts sekund och drar sig upp under den sista halva
+            float f = FallTid <= 0f ? 0f : Mathf.Min(Mathf.Clamp01((FallLangd - FallTid) / 0.25f), Mathf.Clamp01(FallTid / 0.5f));
+            return new Lage
+            {
+                pos = p, fartV = Fart, kurs = Kurs, krang = Krang, hojd = Hojd,
+                kite = KiteIVattnet ? p + Vector3.ProjectOnPlane(KiteRikt, Vector3.up).normalized * Linor + Vector3.up * 0.3f
+                                    : p + Vector3.up * (Hojd + 0.8f) + KiteRikt * Linor,
+                kiteNos = KiteNos, bom = BomNu, styr = StyrNu, stall = Stall, drag = Drag, fall = f,
+                pump = Folj.Pump * (1f - f), nos = Folj.Nos * (1f - f), klar = Folj.Klar,
+            };
+        }
     }
 }

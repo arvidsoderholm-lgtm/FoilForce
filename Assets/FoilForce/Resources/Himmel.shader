@@ -1,5 +1,6 @@
 Shader "FoilForce/Himmel"
 {
+    // Himlen: övergång, sol, glöd, moln som driver och stjärnor. Samma funktion speglas i vattnet.
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Background" }
@@ -9,17 +10,12 @@ Shader "FoilForce/Himmel"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.0
             #include "UnityCG.cginc"
-            struct v2f { float4 pos : SV_POSITION; fixed4 farg : COLOR; };
-            v2f vert (appdata_full v)
-            {
-                v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.farg = v.color;
-                #ifndef UNITY_COLORSPACE_GAMMA
-                o.farg.rgb = GammaToLinearSpace(v.color.rgb);
-                #endif
-                return o;
-            }
-            fixed4 frag (v2f i) : SV_Target { return i.farg; }
+            #include "Hav.cginc"
+            struct v2f { float4 pos : SV_POSITION; float3 d : TEXCOORD0; };
+            v2f vert (appdata_base v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.d = mul((float3x3)unity_ObjectToWorld, v.vertex.xyz); return o; }
+            float4 frag (v2f i) : SV_Target { return float4(Himmelsfarg(normalize(i.d), 1.0), 1); }
             ENDCG
         }
     }

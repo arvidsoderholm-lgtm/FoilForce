@@ -67,13 +67,13 @@ namespace FoilForce
             svans = Linje("Kölvatten", Color.white, svansP.Length);
             svans.alignment = LineAlignment.TransformZ;
             svans.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            svans.startColor = new Color(1f, 1f, 1f, 0.75f); svans.endColor = new Color(1f, 1f, 1f, 0f);
+            svans.sharedMaterial = Bygge.Material("SparVatten");
             svans.startWidth = 0.14f; svans.endWidth = 1.1f;
 
             var sk = new Bygge();
             var ring = Bygge.Cirkel(Vector3.zero, 1f, 12);
             for (int i = 0; i < 12; i++) sk.Tri(Vector3.zero, ring[i], ring[(i + 1) % 12], new Color(0f, 0.08f, 0.14f, 0.35f), Vector3.down);
-            var go = sk.Objekt("Skugga", Rot); go.GetComponent<MeshRenderer>().sharedMaterial = Bygge.Material("Spar");
+            var go = sk.Objekt("Skugga", Rot); go.GetComponent<MeshRenderer>().sharedMaterial = Bygge.Material("SparVatten"); go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; go.GetComponent<MeshFilter>().sharedMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 8f);
             skugga = go.transform;
         }
 
@@ -210,11 +210,18 @@ namespace FoilForce
             Vector3 ph = l.kite - l.pos; ph.y = 0f; ph = ph.sqrMagnitude > 0.01f ? ph.normalized : Vector3.forward;
             float luta = Mathf.Clamp01(Mathf.Abs(l.krang) / 48f);
             Vector3 upp = q * Vector3.up;
-            Vector3 dack = l.pos + upp * (l.hojd + 0.1f);
-            hoft = dack + upp * (0.78f - 0.16f * luta) - ph * (0.12f + 0.3f * luta) - q * Vector3.forward * 0.06f;
+            // Kroppen ligger lugnare än brädan: benen böjs och sträcks när brädan följer vågen
+            Vector3 dack = l.pos + upp * (l.hojd + 0.1f) + Vector3.up * Vagfoljning.Kropp(l.pump);
+            hoft = dack + upp * (0.74f - 0.14f * luta) - ph * (0.12f + 0.3f * luta) - q * Vector3.forward * 0.06f;
             Vector3 rygg = (Vector3.up * (1f - 0.35f * luta) + upp * 0.3f - ph * (0.35f * luta)).normalized;
             axel = hoft + rygg * 0.5f;
             huvud = axel + (rygg + Vector3.up * 0.6f).normalized * 0.27f;
+            if (l.fall > 0f)
+            {
+                // I vattnet bredvid brädan: kroppen flyter på rygg med huvudet och axlarna över ytan
+                Vector3 b = l.pos - ph * 0.95f + Vector3.up * 0.02f, a = b - ph * 0.42f + Vector3.up * 0.14f;
+                hoft = Vector3.Lerp(hoft, b, l.fall); axel = Vector3.Lerp(axel, a, l.fall); huvud = Vector3.Lerp(huvud, a - ph * 0.16f + Vector3.up * 0.22f, l.fall);
+            }
             motKiten = ph;
         }
 
@@ -222,8 +229,9 @@ namespace FoilForce
         {
             Kropp(l, out var q, out var hoft, out var axel, out var hjassa, out var ph);
             Vector3 upp = q * Vector3.up, fram = q * Vector3.forward;
-            Vector3 dack = l.pos + upp * (l.hojd + 0.1f);
-            brada.position = dack - upp * 0.09f; brada.rotation = q;
+            Vector3 dack = l.pos + upp * (l.hojd + 0.1f) + Vector3.up * l.pump;
+            Quaternion qb = q * Quaternion.Euler(-l.nos, 0f, 0f);                    // brädan med nosen upp eller ner
+            brada.position = dack - upp * 0.09f; brada.rotation = qb; Vector3 bradFram = qb * Vector3.forward;
 
             // Kiten
             Vector3 motK = (l.kite - hoft).normalized;
@@ -248,7 +256,7 @@ namespace FoilForce
             {
                 float t = s == 0 ? 1f : -1f;
                 bool framme = Vector3.Dot(sida * t, fram) > 0f;
-                Vector3 fot = dack + fram * (framme ? 0.3f : -0.4f) + upp * 0.04f;
+                Vector3 fot = dack + bradFram * (framme ? 0.3f : -0.4f) + upp * 0.04f;
                 Vector3 hoftled = hoft + sida * (0.1f * t);
                 Vector3 kna = Led(hoftled, fot, 0.45f, 0.47f, ph + Vector3.up * 0.4f + sida * (0.3f * t));
                 Lem(lem[2 + s * 4], kna, hoftled, ph); Lem(lem[3 + s * 4], fot, kna, ph);
@@ -275,8 +283,8 @@ namespace FoilForce
             skugga.position = new Vector3(l.pos.x, 0.03f, l.pos.z); skugga.rotation = Quaternion.Euler(0f, l.kurs, 0f); skugga.localScale = new Vector3(0.45f, 1f, 1f);
 
             int n = Mathf.Min(svansP.Length, spar != null ? spar.Count : 0);
-            svans.enabled = n > 1;
-            if (n > 1) { svans.positionCount = n; for (int i = 0; i < n; i++) svansP[i] = spar[i] + Vector3.up * 0.05f; svans.SetPositions(svansP); }
+            svans.enabled = n > 1; Color vs = Stamning.Skum; svans.startColor = new Color(vs.r, vs.g, vs.b, 0.75f); svans.endColor = new Color(vs.r, vs.g, vs.b, 0f);
+            if (n > 1) { svans.positionCount = n; for (int i = 0; i < n; i++) svansP[i] = new Vector3(spar[i].x, 0.04f, spar[i].z); svans.SetPositions(svansP); }
         }
     }
 }
