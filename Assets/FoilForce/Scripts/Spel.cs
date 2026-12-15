@@ -39,7 +39,7 @@ namespace FoilForce
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Starta()
         {
-            if (FindAnyObjectByType<Spel>() == null) new GameObject("Foil Force").AddComponent<Spel>();
+            if (FindAnyObjectByType<Spel>() == null && FindAnyObjectByType<KiteTest>() == null) new GameObject("Foil Force").AddComponent<Spel>();
         }
 
         void Awake()
